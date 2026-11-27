@@ -12,9 +12,9 @@ from homeassistant.components.bluetooth.const import SOURCE_LOCAL
 from homeassistant.core import HomeAssistant
 
 try:  # Home Assistant 2026.11+: the test package published by Home Assistant
-    from pytest_homeassistant.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 except ImportError:  # older releases: the community package that tracked them
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
 ADDRESS = "AA:BB:CC:DD:EE:01"
 NAME = "NM000001"
@@ -22,7 +22,7 @@ E6_1024 = bytes.fromhex("43136415")  # E6, panel TA, 1024×600, 0°, battery 100
 BWR_800 = bytes.fromhex("13085015")  # BWR, panel TA, 800×480, battery 80 %
 FFBB = "0000ffbb-0000-1000-8000-00805f9b34fb"
 
-__all__ = ["ADDRESS", "E6_1024", "NAME", "MockConfigEntry", "inject", "service_info"]
+__all__ = ["ADDRESS", "E6_1024", "NAME", "MockConfigEntry", "async_fire_time_changed", "inject", "service_info"]
 
 
 def _ble_device(address: str, name: str, rssi: int) -> BLEDevice:

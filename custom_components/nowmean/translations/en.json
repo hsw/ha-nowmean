@@ -52,6 +52,9 @@
     },
     "not_loaded": {
       "message": "The frame {name} is not set up."
+    },
+    "clock_error": {
+      "message": "Could not set the frame's clock: {error}"
     }
   },
   "selector": {
@@ -112,6 +115,18 @@
         "additional_fields": {
           "name": "Advanced options"
         }
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Sync clock"
+      }
+    },
+    "text": {
+      "memo": {
+        "name": "Memo"
       }
     }
   }

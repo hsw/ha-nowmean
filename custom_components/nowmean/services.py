@@ -2,17 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
-from contextlib import asynccontextmanager
 import io
 import logging
 from typing import TYPE_CHECKING, Any
 
 import aiohttp
-from bleak_retry_connector import BleakClientWithServiceCache, establish_connection
 from PIL import Image, ImageOps
 
-from homeassistant.components.bluetooth import async_ble_device_from_address
 from homeassistant.components.media_source import async_resolve_media
 from homeassistant.const import ATTR_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse, callback
@@ -22,9 +18,10 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.network import get_url
 from homeassistant.helpers.selector import MediaSelector, MediaSelectorConfig
 
-from .compat import async_get_media_image, entry_for_device, reachability_reason, sign_path, vol
+from .compat import async_get_media_image, entry_for_device, sign_path, vol
 from .const import DOMAIN
-from .nowmean_ble import DITHER_MODES, Fit, UploadError, dither_e6, pack_e6, upload
+from .frame_io import Connect, async_on_frame
+from .nowmean_ble import DITHER_MODES, Fit, UploadError, UploadResult, dither_e6, pack_e6, upload
 
 if TYPE_CHECKING:
     from . import NowMeanConfigEntry
@@ -50,8 +47,6 @@ SCHEMA_UPLOAD_IMAGE = vol.Schema(
         vol.Optional(ATTR_TONE_COMPRESSION, default=0): vol.All(vol.Coerce(float), vol.Range(min=0.0, max=100.0)),
     }
 )
-
-CONNECT_ATTEMPTS = 3
 
 
 def _decode(data: bytes) -> Image.Image:
@@ -106,11 +101,8 @@ async def _async_upload_image(call: ServiceCall) -> ServiceResponse:
     """Render the picture for the frame and send it."""
     hass = call.hass
     entry: NowMeanConfigEntry = entry_for_device(hass, call.data[ATTR_DEVICE_ID])
-    runtime = entry.runtime_data
     address = entry.unique_id
-    assert address is not None
-
-    info = runtime.coordinator.info
+    info = entry.runtime_data.coordinator.info
     if info is None:
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="no_advertisement")
     if (reason := info.unsupported()) is not None:
@@ -122,45 +114,15 @@ async def _async_upload_image(call: ServiceCall) -> ServiceResponse:
     image = await _async_load_image(hass, call.data[ATTR_IMAGE])
     payload = await hass.async_add_executor_job(_render, image, width, height, call)
 
-    gate = runtime.gate
-    async with gate.lock:
-        if (wait := gate.wait_time()) > 0:
-            _LOGGER.debug("%s: waiting %.1f s for the frame to finish drawing", address, wait)
-            await asyncio.sleep(wait)
-        if async_ble_device_from_address(hass, address, connectable=True) is None:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN,
-                translation_key="device_not_found",
-                translation_placeholders={"address": address, "reason": reachability_reason(hass, address)},
-            )
+    async def work(connect: Connect) -> UploadResult:
+        return await upload(connect, payload)
 
-        @asynccontextmanager
-        async def connect():
-            device = async_ble_device_from_address(hass, address, connectable=True)
-            if device is None:
-                raise UploadError("the frame is out of reach")
-            client = await establish_connection(
-                BleakClientWithServiceCache,
-                device,
-                runtime.coordinator.frame_name or address,
-                max_attempts=CONNECT_ATTEMPTS,
-                ble_device_callback=lambda: async_ble_device_from_address(hass, address, connectable=True) or device,
-            )
-            try:
-                yield client
-            finally:
-                await client.disconnect()
-
-        runtime.upload_task = asyncio.current_task()
-        try:
-            result = await upload(connect, payload)
-        except UploadError as err:
-            raise HomeAssistantError(
-                translation_domain=DOMAIN, translation_key="upload_error", translation_placeholders={"error": str(err)}
-            ) from err
-        finally:
-            gate.handed_over()
-            runtime.upload_task = None
+    try:
+        result = await async_on_frame(hass, entry, work)
+    except UploadError as err:
+        raise HomeAssistantError(
+            translation_domain=DOMAIN, translation_key="upload_error", translation_placeholders={"error": str(err)}
+        ) from err
 
     _LOGGER.debug(
         "%s: %d bytes sent in %.1f s (attempt %d, MTU %d)",

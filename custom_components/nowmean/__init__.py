@@ -5,24 +5,29 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from dataclasses import dataclass, field
+import logging
 
 from homeassistant.components.bluetooth import async_last_service_info
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
 from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH
+from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.typing import ConfigType
 
 from .compat import reachability_reason
-from .const import DOMAIN, MANUFACTURER
+from .const import DAILY_SYNC_AT, DOMAIN, MANUFACTURER
 from .coordinator import NowMeanCoordinator
+from .frame_io import async_sync_clock, task_name
 from .nowmean_ble import COMPANY_ID, DrawGate, FrameInfo, parse
 from .services import async_setup_services
 
+_LOGGER = logging.getLogger(__name__)
+
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
-PLATFORMS: list[Platform] = [Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BUTTON, Platform.SENSOR, Platform.TEXT]
 
 
 @dataclass
@@ -31,7 +36,8 @@ class NowMeanRuntimeData:
 
     coordinator: NowMeanCoordinator
     gate: DrawGate = field(default_factory=DrawGate)
-    upload_task: asyncio.Task | None = None
+    task: asyncio.Task | None = None  # what is talking to the frame now
+    memo: str = ""  # the memo strip's text, kept by the memo entity
 
 
 type NowMeanConfigEntry = ConfigEntry[NowMeanRuntimeData]
@@ -86,13 +92,30 @@ async def async_setup_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> b
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(coordinator.async_add_listener(_on_advert))
     entry.async_on_unload(coordinator.async_start())
+
+    if not entry.pref_disable_polling:  # the integration's standard "poll for changes" switch turns this off
+        hour, minute = DAILY_SYNC_AT
+
+        @callback
+        def _daily(_now) -> None:
+            entry.async_create_background_task(hass, _async_daily_sync(hass, entry), task_name(entry, "daily clock"))
+
+        entry.async_on_unload(async_track_time_change(hass, _daily, hour=hour, minute=minute, second=0))
     return True  # older Home Assistant needs True; newer ignores a boolean from a custom integration
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> bool:
     """Unload a config entry."""
-    if (task := entry.runtime_data.upload_task) and not task.done():
+    if (task := entry.runtime_data.task) and not task.done():
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+
+
+async def _async_daily_sync(hass: HomeAssistant, entry: NowMeanConfigEntry) -> None:
+    """Keep the frame's clock right, through daylight saving changes too; a miss is retried the next day."""
+    try:
+        await async_sync_clock(hass, entry)
+    except HomeAssistantError as err:
+        _LOGGER.warning("%s: daily clock sync failed: %s", entry.title, err)

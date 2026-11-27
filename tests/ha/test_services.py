@@ -58,7 +58,7 @@ async def test_second_upload_waits_for_the_frame_to_draw(hass: HomeAssistant, de
     sleep = AsyncMock()
     with (
         patch("custom_components.nowmean.services.upload", AsyncMock(return_value=RESULT)),
-        patch("custom_components.nowmean.services.asyncio.sleep", sleep),
+        patch("custom_components.nowmean.frame_io.asyncio.sleep", sleep),
     ):
         await _call(hass, device_id=device_id, image=IMAGE)
         sleep.assert_not_awaited()

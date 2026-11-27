@@ -52,6 +52,9 @@
     },
     "not_loaded": {
       "message": "Рамка {name} не настроена."
+    },
+    "clock_error": {
+      "message": "Не удалось установить часы рамки: {error}"
     }
   },
   "selector": {
@@ -112,6 +115,18 @@
         "additional_fields": {
           "name": "Дополнительно"
         }
+      }
+    }
+  },
+  "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Синхронизировать часы"
+      }
+    },
+    "text": {
+      "memo": {
+        "name": "Заметка"
       }
     }
   }

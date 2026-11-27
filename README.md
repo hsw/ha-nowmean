@@ -32,7 +32,36 @@ A frame in range shows up under **Settings → Devices & services → Discovered
 **Add integration → NowMean e-paper frame** and pick it from the list. Nothing connects to the frame during
 setup: everything the integration needs (panel, size, battery) is in its advertisement.
 
-Entities: **Battery** and **Signal strength** (disabled by default), both diagnostic.
+Entities:
+- **Battery** and **Signal strength** (disabled by default), diagnostic;
+- **Sync clock** (button) and **Memo** (text), see below.
+
+## Clock and memo
+
+The frame's small black-and-white screen shows a clock and the date, which the frame draws itself from its own
+clock, and optionally a memo: a line or two of text under the clock. Setting them redraws only that screen,
+never the picture.
+
+- **Memo**: set the text (up to 120 characters; Latin and Cyrillic) and it is sent with the clock right away.
+  A short text is drawn large on one line, a longer one on two lines, and what does not fit ends in "…".
+  An empty memo hides the strip.
+- **Sync clock** sets the frame's clock to Home Assistant's local time (and resends the memo).
+- **Daily sync**: every day at 03:05 local time the integration sets the clock (with the memo), so it follows
+  daylight saving changes. To turn it off, open the integration entry's **⋮ → System options** and switch off
+  *Enable polling for changes*; you can then press **Sync clock** from your own automation instead:
+
+  ```yaml
+  triggers:
+    - trigger: time
+      at: "04:00:00"
+  actions:
+    - action: button.press
+      target:
+        entity_id: button.nm000001_sync_clock
+  ```
+
+Talking to the frame waits for it: a clock sync right after a picture waits until the frame has drawn it, and
+the other way round.
 
 ## Sending a picture
 
