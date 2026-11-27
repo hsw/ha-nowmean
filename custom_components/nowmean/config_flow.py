@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from typing import Any, override
 
-import probatio
-
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak, async_discovered_service_info
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_ADDRESS
 
+from .compat import vol
 from .const import DOMAIN, NAME_PREFIX
 from .nowmean_ble import COMPANY_ID, FrameInfo, parse
 
@@ -75,9 +74,9 @@ class NowMeanConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_abort(reason="no_devices_found")
         return self.async_show_form(
             step_id="user",
-            data_schema=probatio.Schema(
+            data_schema=vol.Schema(
                 {
-                    probatio.Required(CONF_ADDRESS): probatio.In(
+                    vol.Required(CONF_ADDRESS): vol.In(
                         {addr: f"{info.name} ({addr})" for addr, info in self._discovered.items()}
                     )
                 }

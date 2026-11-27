@@ -6,11 +6,7 @@ import asyncio
 import contextlib
 from dataclasses import dataclass, field
 
-from homeassistant.components.bluetooth import (
-    BluetoothReachabilityIntent,
-    async_address_reachability_diagnostics,
-    async_last_service_info,
-)
+from homeassistant.components.bluetooth import async_last_service_info
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
@@ -19,6 +15,7 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH
 from homeassistant.helpers.typing import ConfigType
 
+from .compat import reachability_reason
 from .const import DOMAIN, MANUFACTURER
 from .coordinator import NowMeanCoordinator
 from .nowmean_ble import COMPANY_ID, DrawGate, FrameInfo, parse
@@ -57,7 +54,7 @@ def _update_device(hass: HomeAssistant, entry: NowMeanConfigEntry, name: str, in
     )
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> None:
+async def async_setup_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> bool:
     """Set up a frame from a config entry."""
     address = entry.unique_id
     assert address is not None
@@ -66,12 +63,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> N
         raise ConfigEntryNotReady(
             translation_domain=DOMAIN,
             translation_key="device_not_found",
-            translation_placeholders={
-                "address": address,
-                "reason": async_address_reachability_diagnostics(
-                    hass, address.upper(), BluetoothReachabilityIntent.CONNECTION
-                ),
-            },
+            translation_placeholders={"address": address, "reason": reachability_reason(hass, address)},
         )
     data = service_info.manufacturer_data.get(COMPANY_ID)
     info = parse(data) if data is not None else None
@@ -94,12 +86,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> N
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(coordinator.async_add_listener(_on_advert))
     entry.async_on_unload(coordinator.async_start())
+    return True  # older Home Assistant needs True; newer ignores a boolean from a custom integration
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> None:
+async def async_unload_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> bool:
     """Unload a config entry."""
     if (task := entry.runtime_data.upload_task) and not task.done():
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await task
-    await hass.config_entries.async_unload_platforms_or_raise(entry, PLATFORMS)
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

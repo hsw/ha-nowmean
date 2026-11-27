@@ -46,6 +46,12 @@
     },
     "upload_error": {
       "message": "The frame did not take the picture: {error}"
+    },
+    "invalid_device": {
+      "message": "{device} is not a NowMean frame."
+    },
+    "not_loaded": {
+      "message": "The frame {name} is not set up."
     }
   },
   "selector": {

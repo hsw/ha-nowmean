@@ -46,6 +46,12 @@
     },
     "upload_error": {
       "message": "Рамка не приняла картинку: {error}"
+    },
+    "invalid_device": {
+      "message": "{device} — не рамка NowMean."
+    },
+    "not_loaded": {
+      "message": "Рамка {name} не настроена."
     }
   },
   "selector": {

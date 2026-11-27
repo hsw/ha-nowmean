@@ -9,7 +9,6 @@ from __future__ import annotations
 from enum import StrEnum
 
 from epaper_dithering import ColorPalette, DitherMode, dither_image
-import numpy as np
 from PIL import Image, ImageOps
 
 # E6 (Spectra 6): the inks the vendor app dithers with (close to how they look, white is paper white 255) and
@@ -22,7 +21,7 @@ E6_INKS: dict[str, tuple[int, int, int]] = {
     "blue": (80, 128, 184),
     "green": (95, 130, 78),
 }
-E6_CODES = np.array([0, 1, 2, 3, 5, 6], dtype=np.uint8)
+E6_CODES = (0, 1, 2, 3, 5, 6)
 E6_WHITE = 1  # palette index of white
 
 # widths whose rows are sent as two halves: all left halves first, then all right halves
@@ -87,8 +86,8 @@ def dither_e6(
     rotation: int = 0,
     dither: str = "burkes",
     tone: float = 0.0,
-) -> np.ndarray:
-    """Palette indices (height × width, uint8, E6_INKS order) of the picture as the panel will show it.
+) -> Image.Image:
+    """An "L" image of palette indices (E6_INKS order), width × height, of the picture as the panel will show it.
 
     Only the picture is dithered: the white bars around it (contain, crop) stay plain paper white, so no
     dithering error reaches them.
@@ -110,24 +109,35 @@ def dither_e6(
         gamut=0.0,
         dbs=None,
     )
-    indices = np.full((height, width), E6_WHITE, dtype=np.uint8)
-    indices[y : y + picture.height, x : x + picture.width] = np.asarray(out, dtype=np.uint8).reshape(
-        picture.height, picture.width
-    )
+    indices = Image.new("L", (width, height), E6_WHITE)
+    indices.paste(Image.frombytes("L", out.size, out.tobytes()), (x, y))  # the "P" result's bytes are the indices
     return indices
 
 
-def pack_e6(indices: np.ndarray) -> bytes:
-    """4 bits per pixel, left pixel in the high nibble, row-major from the top-left; split for 1200 and 1600 wide."""
-    width = indices.shape[1]
+_TO_CODE = list(E6_CODES) + [E6_CODES[E6_WHITE]] * (256 - len(E6_CODES))
+
+
+def pack_e6(indices: Image.Image) -> bytes:
+    """4 bits per pixel, left pixel in the high nibble, row-major from the top-left; split for 1200 and 1600 wide.
+
+    Pillow's "P;4" raw packer writes two pixels per byte, the left one in the high nibble, each row starting on a
+    new byte (every E6 width is even, so rows never share a byte). Older Pillow has no "L;4" packer, so the codes
+    go through a "P" image.
+    """
+    width, height = indices.size
     if width % 2:
         raise ValueError("E6 width must be even")
-    codes = E6_CODES[indices]
-    parts = [codes[:, : width // 2], codes[:, width // 2 :]] if width in _E6_SPLIT_WIDTHS else [codes]
-    return b"".join(((p[:, 0::2] << 4) | p[:, 1::2]).astype(np.uint8).tobytes() for p in parts)
+    codes = Image.frombytes("P", indices.size, indices.point(_TO_CODE).tobytes())
+    if width in _E6_SPLIT_WIDTHS:
+        half = width // 2
+        parts = [codes.crop((0, 0, half, height)), codes.crop((half, 0, width, height))]
+    else:
+        parts = [codes]
+    return b"".join(p.tobytes("raw", "P;4") for p in parts)
 
 
-def preview(indices: np.ndarray) -> Image.Image:
+def preview(indices: Image.Image) -> Image.Image:
     """An RGB image of palette indices, in the inks' colours."""
-    lut = np.array(list(E6_INKS.values()), dtype=np.uint8)
-    return Image.fromarray(lut[indices], "RGB")
+    image = Image.frombytes("P", indices.size, indices.tobytes())
+    image.putpalette([c for rgb in E6_INKS.values() for c in rgb])
+    return image.convert("RGB")

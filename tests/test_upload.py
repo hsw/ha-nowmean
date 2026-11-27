@@ -1,4 +1,3 @@
-import asyncio
 from contextlib import asynccontextmanager
 
 import pytest
@@ -46,9 +45,9 @@ def connector(*clients):
     return connect
 
 
-def test_fast_path_acks_every_eighth_frame_and_the_end():
+async def test_fast_path_acks_every_eighth_frame_and_the_end():
     client = FakeClient()
-    result = asyncio.run(up.upload(connector(client), bytes(503 * 20)))
+    result = await up.upload(connector(client), bytes(503 * 20))
     assert result.attempts == 1 and result.frames == 20 and result.mtu == 512
     ops = [d[2] for d, _ in client.writes]
     assert ops == [0x01] + [0x02] * 20 + [0x04]
@@ -57,20 +56,20 @@ def test_fast_path_acks_every_eighth_frame_and_the_end():
     assert [k for k, (_, r) in enumerate(client.writes[1:-1]) if r] == [7, 15]
 
 
-def test_second_attempt_acknowledges_everything():
+async def test_second_attempt_acknowledges_everything():
     first, second = FakeClient(fail_at=5), FakeClient()
-    result = asyncio.run(up.upload(connector(first, second), bytes(503 * 20)))
+    result = await up.upload(connector(first, second), bytes(503 * 20))
     assert result.attempts == 2
     assert all(r for _, r in second.writes)
     assert len(second.writes) == 22
 
 
-def test_two_failures_raise():
+async def test_two_failures_raise():
     with pytest.raises(up.UploadError):
-        asyncio.run(up.upload(connector(FakeClient(fail_at=1), FakeClient(fail_at=1)), bytes(1000)))
+        await up.upload(connector(FakeClient(fail_at=1), FakeClient(fail_at=1)), bytes(1000))
 
 
-def test_draw_gate():
+async def test_draw_gate():
     now = [100.0]
     gate = up.DrawGate(clock=lambda: now[0], seconds=35.0)
     assert gate.wait_time() == 0

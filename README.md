@@ -19,7 +19,7 @@ A frame that advertises a rotation other than 0°, or panel type A, is not offer
 
 ## Installation
 
-Requires Home Assistant 2026.11 or later with a working Bluetooth adapter.
+Requires Home Assistant 2025.7 or later with a working Bluetooth adapter.
 
 Through HACS: **HACS → ⋮ → Custom repositories**, add `https://github.com/hsw/ha-nowmean` as an
 *Integration*, install **NowMean e-paper frame**, and restart Home Assistant.
@@ -91,12 +91,15 @@ around a picture (`contain`, `crop`) stay plain white. A picture sent from
 ## Development
 
 ```sh
-uv venv -p 3.13 .venv && uv pip install -p .venv "epaper-dithering==6.1.1" numpy pillow pytest
+uv venv -p 3.14 .venv && uv pip install -p .venv -r requirements_test.txt
 .venv/bin/python -m pytest
 ```
 
 `custom_components/nowmean/nowmean_ble` holds the protocol, rendering and upload code with no Home
-Assistant imports; the tests cover it on its own. `scripts/deploy.sh` copies the integration to a Home
+Assistant imports; `tests/` covers it on its own, `tests/ha/` covers the integration with Home Assistant's
+[`pytest-homeassistant`](https://pypi.org/project/pytest-homeassistant/). `scripts/test-ha-release.sh` runs the
+same tests against an older Home Assistant release (by default the oldest supported, 2025.7) on Linux; CI runs
+it for the oldest release on every push and for every release since 2025.7 weekly. `scripts/deploy.sh` copies the integration to a Home
 Assistant host over ssh and restarts its container.
 
 ## Disclaimer

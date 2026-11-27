@@ -24,10 +24,63 @@ jobs:
         with:
           category: integration
 
-  tests:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv run --python 3.13 --with "epaper-dithering==6.1.1" --with numpy --with pillow --with pytest --with ruff ruff check .
-      - run: uv run --python 3.13 --with "epaper-dithering==6.1.1" --with numpy --with pillow --with pytest pytest -q tests
+      - run: uvx ruff check .
+      - run: uvx ruff format --check .
+
+  tests-protocol:
+    # nowmean_ble alone, without Home Assistant
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv run --python 3.13 --with "epaper-dithering==6.1.1" --with pillow --with pytest --with pytest-asyncio pytest -q tests --ignore tests/ha -p no:respx
+
+  tests-ha:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv venv -p 3.14 .venv && uv pip install -p .venv -r requirements_test.txt
+      - run: .venv/bin/python -m pytest -q tests
+
+  tests-ha-oldest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: scripts/test-ha-release.sh
+
+  tests-ha-releases:
+    # every Home Assistant release from the oldest supported one, at its latest patch; weekly and on demand
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { ha: "2025.7.4", phcc: "0.13.264", python: "3.13" }
+          - { ha: "2025.8.3", phcc: "0.13.272", python: "3.13" }
+          - { ha: "2025.9.4", phcc: "0.13.281", python: "3.13" }
+          - { ha: "2025.10.4", phcc: "0.13.289", python: "3.13" }
+          - { ha: "2025.11.3", phcc: "0.13.297", python: "3.13" }
+          - { ha: "2025.12.4", phcc: "0.13.301", python: "3.13" }
+          - { ha: "2026.1.3", phcc: "0.13.308", python: "3.13" }
+          - { ha: "2026.2.3", phcc: "0.13.316", python: "3.13" }
+          - { ha: "2026.3.4", phcc: "0.13.320", python: "3.14" }
+          - { ha: "2026.4.4", phcc: "0.13.325", python: "3.14" }
+          - { ha: "2026.5.4", phcc: "0.13.333", python: "3.14" }
+          - { ha: "2026.6.4", phcc: "0.13.340", python: "3.14" }
+          - { ha: "2026.7.4", phcc: "0.13.348", python: "3.14" }
+          - { ha: "2026.8.3", phcc: "0.13.357", python: "3.14" }
+          - { ha: "2026.9.4", phcc: "0.13.367", python: "3.14" }
+          - { ha: "2026.10.4", phcc: "0.13.375", python: "3.14" }
+    name: tests-ha ${{ matrix.ha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: scripts/test-ha-release.sh ${{ matrix.phcc }} ${{ matrix.python }}
