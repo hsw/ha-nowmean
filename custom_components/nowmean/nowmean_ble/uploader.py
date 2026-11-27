@@ -12,12 +12,22 @@ import asyncio
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from datetime import datetime
 import logging
 import time
 from typing import TYPE_CHECKING
 import warnings
 
-from .protocol import STATUS_CHAR, WRITE_CHAR, data_frames, end_frame, start_frame
+from .protocol import (
+    STATUS_CHAR,
+    WRITE_CHAR,
+    command_frame,
+    data_frames,
+    end_frame,
+    memo_frames,
+    start_frame,
+    time_frame,
+)
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -148,3 +158,58 @@ class DrawGate:
     def handed_over(self) -> None:
         """An image went out (whether or not the last attempt succeeded, the frame may be drawing)."""
         self._ready_at = self._clock() + self._seconds
+
+
+MEMO_WRITE_TIMEOUT_S = 5.0
+FLUSH_S = 0.5  # after the unacknowledged time frame, before closing the link
+
+
+async def _set_clock(client: BleakClient, when: datetime, memo: bytes | None, english: bool) -> None:
+    char = client.services.get_characteristic(WRITE_CHAR)
+    if char is None:
+        raise UploadError("the frame has no FFE1 characteristic")
+    if memo is not None:
+        mtu = await mtu_of(client)
+        await client.write_gatt_char(char, command_frame("CMD5"), response=False)
+        ready = await client.read_gatt_char(char)
+        if len(ready) < 2 or ready[1] != 0x01:
+            raise UploadError(f"the frame is not ready for the memo (FFE1 reads {bytes(ready).hex(' ')})")
+        for data in memo_frames(memo, mtu):
+            async with asyncio.timeout(MEMO_WRITE_TIMEOUT_S):
+                await client.write_gatt_char(char, data, response=True)
+    else:
+        await asyncio.sleep(0.2)  # the vendor app's pause before the time frame when there is no memo
+    frame = time_frame(
+        when.year, when.month, when.day, when.hour, when.minute, when.second, english=english, memo=memo is not None
+    )
+    await client.write_gatt_char(char, frame, response=False)
+    await asyncio.sleep(FLUSH_S)
+
+
+async def set_clock(
+    connect: Callable[[], AbstractAsyncContextManager[BleakClient]],
+    now: Callable[[], datetime],
+    *,
+    memo: bytes | None = None,
+    english: bool = True,
+) -> int:
+    """Set the frame's clock to `now()` (local time), with the memo strip if given; returns the attempt count.
+
+    `now` is read only once the link is up, so the time is not stale by the time it is sent. Without a memo the
+    strip is hidden. The frame redraws its secondary screen once the link drops.
+    """
+    errors: list[BaseException] = []
+    for attempt in (1, 2):
+        if attempt > 1:
+            await asyncio.sleep(RETRY_DELAY_S)
+        try:
+            async with connect() as client:
+                await _set_clock(client, now(), memo, english)
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:
+            _LOGGER.debug("clock attempt %d failed: %r", attempt, err)
+            errors.append(err)
+            continue
+        return attempt
+    raise UploadError(f"setting the clock failed after {len(errors)} attempts: {errors[-1]!r}") from errors[-1]

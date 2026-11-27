@@ -54,3 +54,49 @@ def data_frames(payload: bytes, mtu: int) -> list[bytes]:
 def end_frame(count: int) -> bytes:
     """Image end after `count` data frames: the index count + 2."""
     return frame(OP_END, (count + 2).to_bytes(2, "big"))
+
+
+# --- secondary screen: clock and memo strip ------------------------------------------------------------------------
+#
+# Frames with a 2.9" black-and-white secondary screen (296×128) draw a clock and date on it themselves, from a
+# clock the app sets. An optional memo strip of text shares that screen: the app renders it as a 296×40 bitmap.
+# Setting the clock (and the memo) redraws the secondary screen only, after the link drops.
+
+OP_COMMAND = 0x05
+OP_TIME = 0xDA
+OP_MEMO = 0xDB
+
+MEMO_WIDTH = 296
+MEMO_HEIGHT = 40
+MEMO_BYTES = MEMO_WIDTH * MEMO_HEIGHT // 8  # 1,480
+
+
+def command_frame(text: str) -> bytes:
+    """An ASCII command, e.g. CMD5 ("ready for bulk data?"): AE 08 05 43 4D 44 35 CA."""
+    return frame(OP_COMMAND, text.encode("ascii"))
+
+
+def time_frame(
+    year: int, month: int, day: int, hour: int, minute: int, second: int, *, english: bool = True, memo: bool = False
+) -> bytes:
+    """Set the clock to local time: YY_HI YY_LO MM DD hh mm ss LANG MEMO, binary (not BCD), no time zone.
+
+    LANG 1 shows the clock in English, 0 in Chinese (with the lunar date); MEMO 1 shows the memo strip sent just
+    before. Written without response; the frame does not reply.
+    """
+    body = year.to_bytes(2, "big") + bytes((month, day, hour, minute, second, int(english), int(memo)))
+    return frame(OP_TIME, body)
+
+
+def memo_frames(bitmap: bytes, mtu: int) -> list[bytes]:
+    """The memo bitmap zero-padded to a multiple of 16 and cut into frames of floor16(MTU - 7) bytes, no index.
+
+    Each frame is written with response, in order.
+    """
+    if len(bitmap) != MEMO_BYTES:
+        raise ValueError(f"memo bitmap must be {MEMO_BYTES} bytes")
+    data = bitmap + bytes(-len(bitmap) % 16)
+    size = (min(mtu, MAX_MTU) - 7) // 16 * 16
+    if size <= 0:
+        raise ValueError(f"MTU {mtu} is too small")
+    return [frame(OP_MEMO, data[i : i + size]) for i in range(0, len(data), size)]
