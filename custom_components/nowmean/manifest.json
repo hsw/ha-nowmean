@@ -1,0 +1,21 @@
+{
+  "domain": "nowmean",
+  "name": "NowMean e-paper frame",
+  "bluetooth": [
+    {
+      "connectable": true,
+      "manufacturer_id": 43976,
+      "service_uuid": "0000ffbb-0000-1000-8000-00805f9b34fb"
+    }
+  ],
+  "codeowners": ["@hsw"],
+  "config_flow": true,
+  "dependencies": ["bluetooth_adapters", "http"],
+  "documentation": "https://github.com/hsw/ha-nowmean",
+  "integration_type": "device",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/hsw/ha-nowmean/issues",
+  "loggers": ["custom_components.nowmean"],
+  "requirements": ["epaper-dithering>=6.1.1"],
+  "version": "0.1.0"
+}

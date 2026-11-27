@@ -1,0 +1,112 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "bluetooth_confirm": {
+        "description": "Add the NowMean frame {name} ({model})?"
+      },
+      "user": {
+        "description": "Choose a NowMean frame in range.",
+        "data": {
+          "address": "Frame"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This frame is already set up.",
+      "no_devices_found": "No NowMean frame that this integration can send to is in range.",
+      "not_supported": "This is not a NowMean frame.",
+      "unsupported_colour": "The frame {model} is not supported yet: only E6 (Spectra 6) frames are.",
+      "unsupported_panel": "Frames of panel type A are not supported.",
+      "unsupported_rotation": "Frames that advertise a rotation other than 0° are not supported.",
+      "unsupported_resolution": "The frame advertises an unknown resolution."
+    }
+  },
+  "exceptions": {
+    "device_not_found": {
+      "message": "The frame {address} is not in range: {reason}"
+    },
+    "no_advertisement": {
+      "message": "No advertisement has been heard from the frame yet."
+    },
+    "unsupported_colour": {
+      "message": "The frame {model} is not supported yet: only E6 (Spectra 6) frames are."
+    },
+    "unsupported_panel": {
+      "message": "Frames of panel type A are not supported."
+    },
+    "unsupported_rotation": {
+      "message": "Frames that advertise a rotation other than 0° are not supported."
+    },
+    "unsupported_resolution": {
+      "message": "The frame advertises an unknown resolution."
+    },
+    "media_download_error": {
+      "message": "Could not download the picture: {error}"
+    },
+    "upload_error": {
+      "message": "The frame did not take the picture: {error}"
+    }
+  },
+  "selector": {
+    "fit_mode": {
+      "options": {
+        "contain": "Contain (whole picture on white)",
+        "cover": "Cover (fill, crop the overflow)",
+        "stretch": "Stretch",
+        "crop": "Crop (no scaling)"
+      }
+    },
+    "dither_mode": {
+      "options": {
+        "none": "None",
+        "burkes": "Burkes",
+        "ordered": "Ordered",
+        "floyd_steinberg": "Floyd–Steinberg",
+        "atkinson": "Atkinson",
+        "stucki": "Stucki",
+        "sierra": "Sierra",
+        "sierra_lite": "Sierra Lite",
+        "jarvis_judice_ninke": "Jarvis–Judice–Ninke",
+        "dizzy": "Dizzy"
+      }
+    }
+  },
+  "services": {
+    "upload_image": {
+      "name": "Upload image",
+      "description": "Renders a picture for the frame's panel and sends it over Bluetooth. The frame draws it in about 30 seconds; another picture sent within 35 seconds waits.",
+      "fields": {
+        "device_id": {
+          "name": "Frame",
+          "description": "The frame to send to."
+        },
+        "image": {
+          "name": "Image",
+          "description": "The picture to show."
+        },
+        "fit_mode": {
+          "name": "Fit",
+          "description": "How a picture of another aspect ratio is placed."
+        },
+        "rotation": {
+          "name": "Rotation",
+          "description": "Turns the picture clockwise before fitting it."
+        },
+        "dither_mode": {
+          "name": "Dithering",
+          "description": "The error diffusion or pattern that mixes the panel's inks."
+        },
+        "tone_compression": {
+          "name": "Tone compression",
+          "description": "Squeezes the picture's brightness range; 0 keeps it as it is."
+        }
+      },
+      "sections": {
+        "additional_fields": {
+          "name": "Advanced options"
+        }
+      }
+    }
+  }
+}
