@@ -155,7 +155,7 @@ async def _async_upload_image(call: ServiceCall) -> ServiceResponse:
             client = await establish_connection(
                 BleakClientWithServiceCache,
                 device,
-                runtime.coordinator.name or address,
+                runtime.coordinator.frame_name or address,
                 max_attempts=CONNECT_ATTEMPTS,
                 ble_device_callback=lambda: async_ble_device_from_address(hass, address, connectable=True) or device,
             )

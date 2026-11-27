@@ -79,7 +79,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> N
 
     coordinator = NowMeanCoordinator(hass, address)
     coordinator.info = info
-    coordinator.name = service_info.name
+    coordinator.frame_name = service_info.name
     entry.runtime_data = NowMeanRuntimeData(coordinator=coordinator)
 
     seen = {"model": info.model if info else None, "fw": info.firmware if info else None}
@@ -89,7 +89,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NowMeanConfigEntry) -> N
         new = coordinator.info
         if new is not None and (new.model != seen["model"] or new.firmware != seen["fw"]):
             seen.update(model=new.model, fw=new.firmware)
-            _update_device(hass, entry, coordinator.name or entry.title, new)
+            _update_device(hass, entry, coordinator.frame_name or entry.title, new)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(coordinator.async_add_listener(_on_advert))

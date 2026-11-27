@@ -28,7 +28,7 @@ class NowMeanCoordinator(PassiveBluetoothDataUpdateCoordinator):
         super().__init__(hass, _LOGGER, address, BluetoothScanningMode.PASSIVE, connectable=True)
         self.info: FrameInfo | None = None
         self.rssi: int | None = None
-        self.name: str | None = None
+        self.frame_name: str | None = None  # the advertised name (the base class has a read-only name)
 
     @callback
     @override
@@ -36,7 +36,7 @@ class NowMeanCoordinator(PassiveBluetoothDataUpdateCoordinator):
         """Handle an advertisement."""
         self.rssi = service_info.rssi
         if service_info.name:
-            self.name = service_info.name
+            self.frame_name = service_info.name
         data = service_info.manufacturer_data.get(COMPANY_ID)
         if data is not None and (info := parse(data)) is not None:
             if self.info is not None and info.model != self.info.model:
