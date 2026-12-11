@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uvx ruff check .
       - run: uvx ruff format --check .
 
@@ -42,14 +42,14 @@ jobs:
     name: tests-protocol epaper-dithering${{ matrix.epaper-dithering || ' latest' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv run --python 3.13 --with "epaper-dithering${{ matrix.epaper-dithering }}" --with pillow --with pytest --with pytest-asyncio pytest -q tests --ignore tests/ha -p no:respx
 
   tests-ha:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: uv venv -p 3.14 .venv && uv pip install -p .venv -r requirements_test.txt
       - run: .venv/bin/python -m pytest -q tests
 
@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: scripts/test-ha-release.sh
 
   tests-ha-releases:
@@ -87,5 +87,5 @@ jobs:
     name: tests-ha ${{ matrix.ha }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
       - run: scripts/test-ha-release.sh ${{ matrix.phcc }} ${{ matrix.python }}
