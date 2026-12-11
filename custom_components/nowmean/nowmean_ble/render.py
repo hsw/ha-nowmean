@@ -2,14 +2,27 @@
 
 Dithering is OpenDisplay's epaper-dithering library (MIT) with a custom palette and no preprocessing, the same
 recipe InkEasel ports to Kotlin, so a picture looks the same from either.
+
+Both epaper-dithering 6.x and 7.x are supported: Home Assistant's own image ships whichever its OpenDisplay
+integration pins (6.1.1 up to 2026.11, 7.0.1 from 2026.12), and requiring the other would make Home Assistant
+replace it in the shared environment.
 """
 
 from __future__ import annotations
 
 from enum import StrEnum
 
-from epaper_dithering import ColorPalette, DitherMode, dither_image
+from epaper_dithering import DitherMode, dither_image
 from PIL import Image, ImageOps
+
+try:  # epaper-dithering 7.x
+    from epaper_dithering import DitherOptions, Palette
+
+    ColorPalette = None
+except ImportError:  # 6.x
+    from epaper_dithering import ColorPalette
+
+    DitherOptions = Palette = None
 
 # E6 (Spectra 6): the inks the vendor app dithers with (close to how they look, white is paper white 255) and
 # their 4-bit device codes. The order is the palette index order.
@@ -38,6 +51,21 @@ class Fit(StrEnum):
 
 
 DITHER_MODES: dict[str, DitherMode] = {mode.name.lower(): mode for mode in DitherMode}
+
+
+def _make_palette():
+    """The inks as the installed epaper-dithering wants them.
+
+    7.x: unnamed entries, as in 6.x, where a custom palette has no inks a colour can ask for (named inks would
+    snap and anchor exact colours to them, which 6.x never did). White is 255, so 7.x's normalisation to the
+    panel's white changes nothing.
+    """
+    if Palette is None:
+        return ColorPalette(colors=E6_INKS, accent="black")
+    return Palette.from_srgb([(rgb, None, None) for rgb in E6_INKS.values()])
+
+
+_PALETTE = _make_palette()
 
 
 def rotate(image: Image.Image, degrees: int) -> Image.Image:
@@ -95,20 +123,21 @@ def dither_e6(
     if dither not in DITHER_MODES:
         raise ValueError(f"unknown dither mode {dither!r}")
     picture, (x, y) = _place(rotate(_flatten(image), rotation), width, height, fit)
-    palette = ColorPalette(colors=E6_INKS, accent="black")
-    out = dither_image(
-        picture,
-        palette,
-        mode=DITHER_MODES[dither],
-        serpentine=True,
-        exposure=1.0,
-        saturation=1.0,
-        shadows=0.0,
-        highlights=0.0,
-        tone=tone,
-        gamut=0.0,
-        dbs=None,
-    )
+    options = {
+        "mode": DITHER_MODES[dither],
+        "serpentine": True,
+        "exposure": 1.0,
+        "saturation": 1.0,
+        "shadows": 0.0,
+        "highlights": 0.0,
+        "tone": tone,
+        "gamut": 0.0,
+        "dbs": None,
+    }
+    if DitherOptions is None:
+        out = dither_image(picture, _PALETTE, **options)
+    else:
+        out = dither_image(picture, _PALETTE, DitherOptions(**options))
     indices = Image.new("L", (width, height), E6_WHITE)
     indices.paste(Image.frombytes("L", out.size, out.tobytes()), (x, y))  # the "P" result's bytes are the indices
     return indices
