@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
 
   # Only the Home Assistant test package. epaper-dithering in requirements_test.txt follows the version the
   # Home Assistant image ships (its OpenDisplay integration pins it): check it by hand when this bumps a release.
