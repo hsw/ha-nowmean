@@ -98,7 +98,8 @@ What to expect:
 
 The picture is fitted to the panel and dithered onto the frame's six inks with
 [`epaper-dithering`](https://github.com/OpenDisplay/epaper-dithering) (the library Home Assistant's
-OpenDisplay integration uses), with the inks the vendor app uses and no tone step by default. White bars
+OpenDisplay integration uses; both its 6.x and 7.x work, and the integration takes whichever Home Assistant
+already has), with the inks the vendor app uses and no tone step by default. White bars
 around a picture (`contain`, `crop`) stay plain white. A picture sent from
 [InkEasel](https://github.com/hsw/inkeasel), an Android TV app for the same frames, looks the same.
 

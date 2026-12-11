@@ -33,12 +33,17 @@ jobs:
       - run: uvx ruff format --check .
 
   tests-protocol:
-    # nowmean_ble alone, without Home Assistant
+    # nowmean_ble alone, without Home Assistant, on each epaper-dithering a Home Assistant image ships and the newest
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        epaper-dithering: ["==6.1.1", "==7.0.1", ""]
+    name: tests-protocol epaper-dithering${{ matrix.epaper-dithering || ' latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv run --python 3.13 --with "epaper-dithering==6.1.1" --with pillow --with pytest --with pytest-asyncio pytest -q tests --ignore tests/ha -p no:respx
+      - run: uv run --python 3.13 --with "epaper-dithering${{ matrix.epaper-dithering }}" --with pillow --with pytest --with pytest-asyncio pytest -q tests --ignore tests/ha -p no:respx
 
   tests-ha:
     runs-on: ubuntu-latest
