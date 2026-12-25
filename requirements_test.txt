@@ -1,4 +1,4 @@
 # Home Assistant tests: the test package matching the newest supported Home Assistant, and our requirement at the
 # version that release's image ships (its OpenDisplay integration pins it).
-pytest-homeassistant[bluetooth]==2026.12.2
+pytest-homeassistant[bluetooth]==2026.12.3
 epaper-dithering==7.0.1
